@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>foldmux · tmux for foldables</title>
+<meta name="description" content="An Android tmux client made for foldable phones. Fold it for one pane. Unfold it for the whole layout. Direct SSH, no account, no relay.">
+<meta name="theme-color" content="#000000">
+<style>
+  :root {
+    --bg: #000; --surface: #0e0e10; --surface2: #17171a; --line: #26262b;
+    --text: #f4f4f5; --muted: #8b8b93; --accent: #fff; --green: #4ade80; --wait: #fbbf24;
+    --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { background: var(--bg); color: var(--text); font: 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  body { min-height: 100vh; padding-bottom: 64px; }
+  a { color: inherit; }
+  main { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  header.hero { padding: 96px 0 56px; text-align: center; }
+  .brand { font: 600 15px var(--mono); color: var(--muted); letter-spacing: .02em; }
+  h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.08; letter-spacing: -.03em; margin: 18px 0 18px; font-weight: 700; }
+  .sub { font-size: clamp(18px, 2.2vw, 22px); color: var(--muted); }
+  .sub b { color: var(--text); font-weight: 600; }
+  .cta { display: flex; gap: 12px; justify-content: center; margin-top: 36px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 16px; }
+  .btn.primary { background: var(--accent); color: #000; }
+  .btn.ghost { background: var(--surface2); color: var(--text); }
+  .trust { margin-top: 22px; font: 13px var(--mono); color: var(--muted); }
+
+  /* fold ↔ unfold illustration */
+  .phones { display: flex; justify-content: center; align-items: center; gap: clamp(20px, 5vw, 64px); margin: 24px 0 96px; flex-wrap: wrap; }
+  .phone { background: #111114; border-radius: 26px; padding: 10px; box-shadow: 0 0 0 1px var(--line), 0 30px 80px rgba(255,255,255,.04); }
+  .phone .screen { background: #000; border-radius: 18px; overflow: hidden; display: grid; gap: 3px; padding: 3px; height: 100%; }
+  .folded { width: 172px; height: 400px; }
+  .folded .screen { grid-template-rows: 1fr; }
+  .unfolded { width: min(400px, 82vw); height: 400px; position: relative; }
+  .unfolded::after { content: ""; position: absolute; top: 10px; bottom: 10px; left: 50%; width: 1px; background: rgba(255,255,255,.06); }
+  .unfolded .screen { grid-template-columns: 1.15fr 1fr; grid-template-rows: 1fr 1fr; }
+  .unfolded .screen .pane:first-child { grid-row: span 2; }
+  .pane { background: var(--surface); border-radius: 12px; padding: 10px 10px 8px; font: 9.5px/1.55 var(--mono); color: #c8c8cf; overflow: hidden; white-space: pre; position: relative; }
+  .pane.on { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.85); }
+  .pane .tag { position: absolute; top: 6px; right: 6px; font-size: 9px; padding: 1px 7px; border-radius: 999px; background: var(--surface2); color: var(--muted); }
+  .pane .g { color: var(--green); } .pane .w { color: var(--wait); } .pane .m { color: var(--muted); }
+  .arrow { font: 13px var(--mono); color: var(--muted); text-align: center; }
+  .arrow span { display: block; font-size: 26px; color: var(--text); }
+  .caption { text-align: center; font: 13px var(--mono); color: var(--muted); margin-top: 12px; }
+
+  .video { margin: 0 auto 96px; max-width: 760px; aspect-ratio: 16 / 10; border-radius: 22px; background: var(--surface); display: grid; place-items: center; color: var(--muted); font: 14px var(--mono); }
+  .video video { width: 100%; height: 100%; border-radius: 22px; object-fit: cover; }
+
+  section.group { display: grid; grid-template-columns: 220px 1fr; gap: 32px; padding: 40px 0; border-top: 1px solid var(--line); }
+  section.group h2 { font-size: 15px; font-family: var(--mono); color: var(--muted); font-weight: 500; }
+  .feats { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 28px 36px; }
+  .feat b { display: block; font-size: 18px; margin-bottom: 4px; }
+  .feat p { color: var(--muted); font-size: 16px; }
+
+  .install { text-align: center; padding: 80px 0 40px; border-top: 1px solid var(--line); }
+  .install h2 { font-size: clamp(26px, 4vw, 38px); letter-spacing: -.02em; margin-bottom: 10px; }
+  .install p { color: var(--muted); }
+
+  /* tmux status line footer */
+  .status { position: fixed; left: 0; right: 0; bottom: 0; height: 40px; background: #0a0a0b; border-top: 1px solid var(--line); display: flex; align-items: center; font: 13px var(--mono); z-index: 10; }
+  .status .sess { background: var(--accent); color: #000; height: 100%; display: flex; align-items: center; padding: 0 14px; font-weight: 700; }
+  .status nav { display: flex; height: 100%; overflow-x: auto; }
+  .status nav a { display: flex; align-items: center; padding: 0 14px; text-decoration: none; color: var(--muted); white-space: nowrap; }
+  .status nav a:hover, .status nav a.cur { color: var(--text); background: var(--surface2); }
+  .status .right { margin-left: auto; padding: 0 14px; color: var(--muted); white-space: nowrap; }
+
+  @media (max-width: 720px) {
+    header.hero { padding-top: 64px; }
+    section.group { grid-template-columns: 1fr; gap: 16px; }
+    .arrow { width: 100%; }
+    .status .right { display: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero" id="top">
+    <div class="brand">foldmux</div>
+    <h1>Your tmux workspace,<br>made for foldables.</h1>
+    <p class="sub"><b>Fold it</b> for one pane. <b>Unfold it</b> for the whole layout.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/FLY2ED/foldmux/releases">Download APK</a>
+      <a class="btn ghost" href="https://github.com/FLY2ED/foldmux">View on GitHub</a>
+    </div>
+    <p class="trust">Direct SSH · No account or relay · Credentials stay in the Android Keystore</p>
+  </header>
+
+  <div class="phones" aria-label="Folded phone shows one pane, unfolded phone shows the full tmux split">
+    <div>
+      <div class="phone folded"><div class="screen">
+<div class="pane on"><span class="tag">1 agent</span><span class="m">~/webapp</span>
+<span class="g">●</span> Reading 4 files
+
+  src/app.ts
+  src/api/users.ts
+  test/users.spec.ts
+
+<span class="w">●</span> Run npm test?
+  <span class="m">1. Yes</span>
+  <span class="m">2. No</span>
+</div>
+      </div></div>
+      <p class="caption">folded</p>
+    </div>
+    <div class="arrow"><span>→</span>unfold</div>
+    <div>
+      <div class="phone unfolded"><div class="screen">
+<div class="pane on"><span class="tag">1 agent</span><span class="m">~/webapp</span>
+<span class="g">●</span> Reading 4 files
+
+  src/app.ts
+  src/api/users.ts
+  test/users.spec.ts
+
+<span class="w">●</span> Run npm test?
+  <span class="m">1. Yes</span>
+  <span class="m">2. No</span>
+</div>
+<div class="pane"><span class="tag">2 dev</span><span class="m">$</span> npm run dev
+  ready on :3000
+<span class="g">✓</span> compiled in 412ms</div>
+<div class="pane"><span class="tag">3 git</span><span class="m">$</span> git status
+ M src/api/users.ts
+?? test/users.spec.ts</div>
+      </div></div>
+      <p class="caption">unfolded</p>
+    </div>
+  </div>
+
+  <div class="video" id="demo">
+    <video src="demo.mp4" autoplay muted loop playsinline></video>
+  </div>
+
+  <section class="group" id="fold">
+    <h2>fold · unfold</h2>
+    <div class="feats">
+      <div class="feat"><b>One pane, full width</b><p>On the cover screen the pane you're looking at is zoomed with tmux, so it gets every column. Swipe for the next window.</p></div>
+      <div class="feat"><b>The real split</b><p>Open the phone and every pane is there, live, in the exact tmux layout. Drag a divider to resize.</p></div>
+      <div class="feat"><b>Back where you left off</b><p>Fold it again and you land on the pane you were working in. Reopen the app and the same window is waiting.</p></div>
+    </div>
+  </section>
+
+  <section class="group" id="type">
+    <h2>typing</h2>
+    <div class="feats">
+      <div class="feat"><b>The keys you need</b><p>Esc, Tab, Ctrl-C, arrows and the tmux prefix in a key bar you can edit.</p></div>
+      <div class="feat"><b>Write, then send</b><p>Compose longer input in a real text field, IME friendly, and send it in one go.</p></div>
+      <div class="feat"><b>Shortcut sheet</b><p>tmux, shell and coding-agent commands one tap away.</p></div>
+    </div>
+  </section>
+
+  <section class="group" id="connect">
+    <h2>connection</h2>
+    <div class="feats">
+      <div class="feat"><b>Direct SSH</b><p>Password, SSH key or Tailscale SSH. Host keys are checked and pinned. No account, no relay server.</p></div>
+      <div class="feat"><b>Stays attached</b><p>Reattaches the moment you open the phone and keeps the last screen while it reconnects.</p></div>
+      <div class="feat"><b>Honest about the network</b><p>If Wi-Fi or Tailscale is off, it tells you right away instead of retrying forever.</p></div>
+    </div>
+  </section>
+
+  <section class="install" id="get">
+    <h2>Early beta. Free and open source.</h2>
+    <p>Android 10+, any machine with SSH and tmux 3.x. MIT licensed.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/FLY2ED/foldmux/releases">Download APK</a>
+      <a class="btn ghost" href="https://github.com/FLY2ED/foldmux">Source</a>
+    </div>
+  </section>
+</main>
+
+<footer class="status" aria-label="Site menu">
+  <div class="sess">[foldmux]</div>
+  <nav>
+    <a class="cur" href="#top">0:home*</a>
+    <a href="#fold">1:fold</a>
+    <a href="#type">2:typing</a>
+    <a href="#connect">3:ssh</a>
+    <a href="#get">4:get</a>
+    <a href="https://github.com/FLY2ED/foldmux">5:github</a>
+  </nav>
+  <div class="right">"made for foldables"</div>
+</footer>
+</body>
+</html>

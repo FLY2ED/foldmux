@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>foldmux demo</title>
+<style>
+/* 색·크기·간격은 앱 코드(ui/theme/Theme.kt, TerminalScreen.kt, KeyBar.kt, Glass.kt)의 값을 dp 그대로 옮겼다. 1dp = 1px로 그리고 기기째 줄인다. */
+@font-face { font-family: "JB"; src: url("../app/src/main/assets/fonts/JetBrainsMono-Regular.ttf"); }
+@font-face { font-family: "D2"; src: url("../app/src/main/assets/fonts/D2Coding-subset.ttf"); }
+@font-face { font-family: "DJ"; src: url("../app/src/main/assets/fonts/DejaVuSansMono.ttf"); }
+@font-face { font-family: "Pre"; font-weight: 400; src: url("../app/src/main/res/font/pretendard_regular.otf"); }
+@font-face { font-family: "Pre"; font-weight: 500; src: url("../app/src/main/res/font/pretendard_medium.otf"); }
+@font-face { font-family: "Pre"; font-weight: 600; src: url("../app/src/main/res/font/pretendard_semibold.otf"); }
+@font-face { font-family: "Pre"; font-weight: 700; src: url("../app/src/main/res/font/pretendard_bold.otf"); }
+:root { --bg:#000; --surface:#111113; --surface2:#1C1C1F; --surface3:#2C2C31; --paneActive:#09090B; --waitSurface:#241B08;
+  --text:#F4F4F5; --muted:#8E8E96; --wait:#F5B83D; --armed:#55555C;
+  --term: "JB", "D2", "Pre", monospace; --mono: "DJ", "Pre", monospace; --sans: "Pre", sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+html, body { background: #000; color: var(--text); overflow: hidden; }
+#stage { position: relative; width: 1280px; height: 800px; transform-origin: 0 0; overflow: hidden;
+  background: radial-gradient(900px 560px at 50% 44%, #121216, #000 72%); font-family: var(--sans); }
+.brand { position: absolute; left: 44px; top: 30px; font: 600 19px var(--mono); color: var(--muted); }
+.brand b { color: var(--text); font-weight: 600; }
+.cap { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; font: 700 30px var(--sans); letter-spacing: -.02em; }
+.cap small { display: block; font: 500 17px var(--sans); color: var(--muted); margin-top: 8px; letter-spacing: 0; }
+#world { position: absolute; left: 640px; top: 372px; perspective: 2400px; }
+.asm { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+.half { position: absolute; transform-style: preserve-3d; }
+.face { position: absolute; inset: 0; backface-visibility: hidden; background: #1a1a1e; box-shadow: 0 0 0 1.5px #2b2b30, 0 50px 120px rgba(0,0,0,.75); }
+.scr { position: absolute; overflow: hidden; background: #000; }
+.ui { position: absolute; left: 0; top: 0; overflow: hidden; background: #000; color: var(--text); }
+.abs { position: absolute; }
+.row { display: flex; align-items: center; }
+/* 상태 표시줄 */
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 28px; display: flex; align-items: center; padding: 0 18px; font: 600 13px var(--sans); }
+.sb .r { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.nav { position: absolute; bottom: 5px; left: 50%; width: 108px; height: 4px; margin-left: -54px; border-radius: 2px; background: rgba(255,255,255,.4); }
+/* 터미널: 12sp / 줄 18sp */
+.term { position: absolute; font: 12px/18px var(--term); color: #EDEDED; white-space: pre; overflow: hidden; font-variant-ligatures: none; }
+.term .g { color: #4EBA65; } .term .o { color: #D77757; } .term .d { color: #8a8a8a; } .term .r { color: #FF6B80; } .term .b { color: #7DB7FF; }
+.term .y { color: #E5C07B; } .term .p { color: #B1B9F9; } .term .w { color: #fff; font-weight: 700; }
+.term .dg { background: #1f3b25; color: #CFE8D3; } .term .dr { background: #45232a; color: #F2CDD3; }
+.term .cur { background: #EDEDED; color: #000; }
+/* 유리 알약(Glass.kt): surface2 55% + 흰 4% + 흐림 + 머리카락 선 */
+.glass { background: linear-gradient(rgba(255,255,255,.04), rgba(255,255,255,.04)), rgba(28,28,31,.55);
+  backdrop-filter: blur(22px) saturate(1.15); -webkit-backdrop-filter: blur(22px); border-radius: 999px;
+  box-shadow: inset 0 0 0 .6px rgba(255,255,255,.12); padding: 3px; display: flex; align-items: center; }
+.db { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.db.on { background: rgba(255,255,255,.16); }
+.dk { height: 38px; min-width: 44px; padding: 0 8px; border-radius: 19px; display: grid; place-items: center; font: 500 13px var(--mono); flex: none; }
+.compose { flex: 1; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--muted); font: 400 14px var(--sans); white-space: nowrap; overflow: hidden; min-width: 0; }
+.mono { font: 500 13px var(--mono); }
+.cap12 { font: 400 12px var(--sans); }
+.tab { height: 34px; border-radius: 17px; padding: 0 12px; display: flex; align-items: center; gap: 5px; font: 500 13px var(--mono); color: rgba(244,244,245,.78); white-space: nowrap; }
+.tab.on { background: var(--text); color: #000; font-weight: 700; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--wait); flex: none; }
+.key { flex: 1; min-width: 32px; height: 34px; border-radius: 17px; background: var(--surface2); display: grid; place-items: center; font: 500 13px var(--mono); }
+.chip { height: 36px; border-radius: 18px; background: var(--surface2); padding: 0 12px; display: flex; align-items: center; gap: 7px; white-space: nowrap; flex: none; }
+.ptag { position: absolute; top: 4px; right: 4px; border-radius: 999px; padding: 3px 6px 3px 8px; display: flex; align-items: center; gap: 4px;
+  background: rgba(28,28,31,.88); color: var(--muted); font: 400 12px var(--mono); }
+.ptag.w { background: var(--waitSurface); color: var(--wait); }
+.finger { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.28); box-shadow: 0 0 0 2px rgba(255,255,255,.6); pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="brand"><b>foldmux</b> · tmux for foldables</div>
+  <div id="world"></div>
+  <div class="cap" id="cap"></div>
+</div>
+<script>
+const LOOP = 13;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const lerp = (a, b, x) => a + (b - a) * x;
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// Icons.kt의 Lucide path 그대로.
+const ICON = {
+  back: ['M15 18l-6-6 6-6'], grid: ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M14 14h7v7h-7z', 'M3 14h7v7H3z'],
+  globe: ['M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z', 'M2 12h20', 'M12 2a15 15 0 0 1 0 20a15 15 0 0 1 0-20'],
+  columns: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M12 3v18'],
+  cmd: ['M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3a3 3 0 0 0 3-3a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3a3 3 0 0 0 3 3a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3a3 3 0 0 0-3 3a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3a3 3 0 0 0-3-3z'],
+  pen: ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'],
+  kbd: ['M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z', 'M6 10h.01', 'M10 10h.01', 'M14 10h.01', 'M18 10h.01', 'M7 14h10'],
+  panel: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M9 3v18'],
+  max: ['M15 3h6v6', 'M9 21H3v-6', 'M21 3l-7 7', 'M3 21l7-7'],
+  up: ['M12 19V5', 'M5 12l7-7 7 7'],
+};
+function ic(n, size, color) {
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none">' +
+    ICON[n].map(d => '<path d="' + d + '"/>').join('') + '</svg>';
+}
+const C = { text: '#F4F4F5', muted: '#8E8E96' };
+
+// 터미널 글자. 한글은 두 칸으로 센다.
+const vw = s => [...s.replace(/<[^>]*>/g, '').replace(/&[a-z]+;/g, 'x')].reduce((n, ch) => n + (/[ᄀ-ᇿ㄰-㆏가-힣]/.test(ch) ? 2 : 1), 0);
+function box(cols, rows, cls) {
+  const w = cols - 2;
+  const out = ['<span class="' + cls + '">╭' + '─'.repeat(w) + '╮</span>'];
+  rows.forEach(r => out.push('<span class="' + cls + '">│</span> ' + r + ' '.repeat(Math.max(0, w - 1 - vw(r))) + '<span class="' + cls + '">│</span>'));
+  out.push('<span class="' + cls + '">╰' + '─'.repeat(w) + '╯</span>');
+  return out;
+}
+const DEV = [
+  '<span class="d">~/webapp</span> $ npm run dev',
+  '',
+  '  <span class="g">Nuxt 3.17.5</span> with Nitro 2.11.12',
+  '',
+  '  ➜ Local:    <span class="b">http://localhost:3013/</span>',
+  '  ➜ Network:  <span class="d">use --host to expose</span>',
+  '',
+  '<span class="g">✔</span> Vite client built in 812ms',
+  '<span class="g">✔</span> Nitro server built in 1204ms',
+  '<span class="b">ℹ</span> hmr update <span class="d">/components/LoginButton.vue</span>',
+];
+const GIT = [
+  '<span class="d">~/webapp</span> $ git status -s',
+  ' <span class="r">M</span> components/LoginButton.vue',
+  '<span class="d">~/webapp</span> $ git diff --stat',
+  ' components/LoginButton.vue | 3 <span class="g">++</span><span class="r">-</span>',
+  ' 1 file changed, 2 insertions(+), 1 deletion(-)',
+  '<span class="d">~/webapp</span> $ <span class="cur"> </span>',
+];
+function claude(cols, stage, sent, think) {
+  const L = [
+    '<span class="d">&gt;</span> 로그인 버튼이 모바일에서 잘려요. 고쳐줘',
+    '',
+    '<span class="g">●</span> <span class="w">Read</span>(components/LoginButton.vue)',
+    '  ⎿  Read <span class="w">48</span> lines',
+    '',
+    '<span class="g">●</span> <span class="w">Update</span>(components/LoginButton.vue)',
+    '  ⎿  Updated with <span class="w">2</span> additions and <span class="w">1</span> removal',
+    '      <span class="dr">12 -  &lt;button class="w-[420px]"&gt;          </span>',
+    '      <span class="dg">12 +  &lt;button class="w-full max-w-[420px]"&gt;</span>',
+    '',
+  ];
+  if (stage === 'wait') {
+    L.push('<span class="o">●</span> <span class="w">Bash</span>(npm run build)', '');
+    return L.concat(box(Math.min(cols, 60), ['<span class="w">Bash command</span>', '', '  npm run build', '', 'Do you want to proceed?', '<span class="p">❯ 1. Yes</span>', '  2. No, and tell Claude what to do'], 'p'));
+  }
+  L.push('<span class="g">●</span> <span class="w">Bash</span>(npm run build)', '  ⎿  <span class="g">✔</span> Built in 9.8s', '',
+    '<span class="g">●</span> 버튼 폭을 화면에 맞췄어요. 빌드도 통과했어요.', '');
+  if (!sent) return L.concat(box(cols - 1, ['<span class="d">&gt;</span> <span class="cur"> </span>'], 'd'));
+  L.push('<span class="d">&gt;</span> ' + esc(sent), '');
+  L.push(think);
+  return L;
+}
+function term(lines, x, y, w, h) {
+  return '<div class="term" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px">' + lines.join('\n') + '</div>';
+}
+function statusBar(time) {
+  return '<div class="sb">' + time + '<div class="r">' +
+    '<svg width="15" height="12" viewBox="0 0 15 12"><path d="M7.5 11.5 0 3.2a10.6 10.6 0 0 1 15 0z" fill="#F4F4F5"/></svg>' +
+    '<svg width="24" height="12" viewBox="0 0 24 12"><rect x=".5" y=".5" width="20" height="11" rx="3" fill="none" stroke="#F4F4F5" opacity=".5"/><rect x="2" y="2" width="14" height="8" rx="1.5" fill="#F4F4F5"/><rect x="21.5" y="4" width="1.8" height="4" rx=".9" fill="#F4F4F5" opacity=".5"/></svg>' +
+    '</div></div>';
+}
+function finger(x, y, a) { return a > 0 ? '<div class="finger" style="left:' + x + 'px;top:' + y + 'px;opacity:' + a + '"></div>' : ''; }
+
+// ── 접은 화면(CompactTerminal). 466 × 704 ──
+const PANES = [{ t: 'dev', p: 'npm' }, { t: 'git', p: 'zsh' }, { t: 'claude', p: 'Claude Code', w: true }];
+function compactUI(t) {
+  const W = 466, H = 704, top = 28, bottom = H - 16;
+  const p1 = ease(seg(t, 1.3, 1.85)), p2 = ease(seg(t, 2.5, 3.05));
+  const page = p1 + p2;                      // 0 → 2
+  const cur = Math.round(page);
+  let s = '<div class="ui" style="width:' + W + 'px;height:' + H + 'px">' + statusBar('10:24');
+  // 윗줄: BackTitle · WindowsButton · PortChip
+  s += '<div class="abs row" style="left:4px;right:4px;top:' + top + 'px;height:44px">' +
+    '<div class="row" style="height:44px;padding:0 12px 0 8px"><div style="width:30px;height:30px;border-radius:50%;background:var(--surface2);display:grid;place-items:center">' + ic('back', 17, C.text) + '</div><span class="mono" style="margin-left:8px">webapp</span></div>' +
+    '<div class="db" style="position:relative">' + ic('grid', 18, C.text) + '<div style="position:absolute;top:3px;right:3px;width:15px;height:15px;border-radius:50%;background:var(--text);color:#000;font:600 9px/15px var(--sans);text-align:center">1</div></div>' +
+    '<div style="flex:1"></div>' +
+    '<div class="row" style="padding:0 4px"><div class="row" style="background:var(--surface2);border-radius:999px;padding:5px 10px;gap:5px">' + ic('globe', 13, C.text) + '<span class="mono">3013</span></div></div>' +
+    '</div>';
+  // 넘기는 pane들(tmux 확대라 한 pane이 폭을 다 쓴다)
+  const ty = top + 44, th = bottom - ty, inset = 104;
+  const cols = Math.floor((W - 4) / 7.2);
+  const bodies = [DEV, GIT, claude(cols, 'wait')];
+  s += '<div class="abs" style="left:0;top:' + ty + 'px;width:' + W + 'px;height:' + th + 'px;overflow:hidden">';
+  bodies.forEach((b, i) => {
+    const x = (i - page) * (W + .5);
+    s += '<div class="abs" style="left:' + x + 'px;top:0;width:' + W + 'px;height:' + th + 'px;border-radius:8px;overflow:hidden;background:#000">' + term(b, 4, 2, W - 4, th - 2 - inset) + '</div>';
+  });
+  // 아래 떠 있는 탭·알약
+  const tabs = PANES.map((p, i) => '<div class="tab' + (i === cur ? ' on' : '') + '">' + (p.w ? '<i class="dot"></i>' : '') + (i + 1) + ' ' + p.t + '</div>').join('');
+  s += '<div class="abs" style="left:8px;right:8px;bottom:8px;display:flex;flex-direction:column;align-items:center;gap:6px">' +
+    '<div class="glass">' + tabs + '</div>' +
+    '<div class="glass" style="width:100%"><div class="db">' + ic('columns', 18, C.text) + '</div><div class="db">' + ic('cmd', 18, C.text) + '</div>' +
+    '<div class="compose">' + ic('pen', 16, C.muted) + PANES[cur].t + '에 작성</div><div class="db">' + ic('kbd', 18, C.text) + '</div></div></div>';
+  // 손가락: 옆으로 밀기 두 번
+  const f1 = seg(t, 1.15, 1.95), f2 = seg(t, 2.35, 3.15);
+  if (f1 > 0 && f1 < 1) s += finger(lerp(380, 90, ease(f1)), ty + 260, Math.sin(f1 * Math.PI));
+  if (f2 > 0 && f2 < 1) s += finger(lerp(380, 90, ease(f2)), ty + 260, Math.sin(f2 * Math.PI));
+  s += '</div></div>';
+  return s + '<div class="nav"></div></div>';
+}
+
+// ── 펼친 화면(ExpandedTerminal). 932 × 704, tmux 128 × 32칸 ──
+function expandedUI(t) {
+  const W = 932, H = 704, top = 28, gh = H - 16 - top;
+  const cw = 7.2, ch = 18;
+  const drag = ease(seg(t, 7.2, 8.2));
+  const released = t >= 8.45;
+  const devW = released ? 60 : 78;
+  const live = released ? 0 : (78 - 60) * drag * cw;     // 끄는 동안 선만 따라 움직인다
+  const dragging = t >= 7.0 && t < 8.45;
+  const panes = [
+    { t: 'dev', p: 'npm', l: 0, tp: 0, w: devW, h: 15, body: DEV },
+    { t: 'git', p: 'zsh', l: devW + 1, tp: 0, w: 128 - devW - 1, h: 15, body: GIT },
+    { t: 'claude', p: 'Claude Code', l: 0, tp: 16, w: 128, h: 16, wait: true, body: claude(128, 'wait'), active: true },
+  ];
+  let s = '<div class="ui" style="width:' + W + 'px;height:' + H + 'px;background:var(--surface)">' + statusBar('10:24');
+  s += '<div class="abs" style="left:0;top:' + top + 'px;width:' + W + 'px;height:' + gh + 'px;border-radius:8px;overflow:hidden;background:#000">';
+  panes.forEach(p => {
+    const x = p.l * cw, y = p.tp * ch, w = p.w * cw, h = p.tp > 0 ? gh - y : p.h * ch;
+    s += '<div class="abs" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px;border-radius:6px;overflow:hidden;background:' + (p.active ? 'var(--paneActive)' : '#000') + '">' +
+      term(p.body, 4, 0, w - 4, h - (p.tp > 0 ? 60 : 0)) +
+      (p.active ? '<div class="abs" style="inset:0;border-radius:6px;box-shadow:inset 0 0 0 2px rgba(244,244,245,.9)"></div>' : '') +
+      '<div class="ptag' + (p.wait ? ' w' : '') + '">' + (panes.indexOf(p) + 1) + ' ' + (p.wait ? '승인 대기' : p.p) + ic('max', 11, C.muted) + '</div></div>';
+  });
+  // 경계 손잡이(평소 4×32, 끄는 동안 경계 전체에 2dp 선)
+  const vx = (78 + .5) * cw;
+  const hx = released ? (devW + .5) * cw : vx - live;
+  if (dragging) s += '<div class="abs" style="left:' + (hx - 1) + 'px;top:0;width:2px;height:' + (15 * ch) + 'px;border-radius:2px;background:rgba(244,244,245,.9)"></div>';
+  else s += '<div class="abs" style="left:' + (hx - 2) + 'px;top:' + (15 * ch / 2 - 16) + 'px;width:4px;height:32px;border-radius:2px;background:rgba(244,244,245,.35)"></div>';
+  [[0, devW], [devW + 1, 128 - devW - 1]].forEach(([l, w]) => {
+    s += '<div class="abs" style="left:' + ((l + w / 2) * cw - 16) + 'px;top:' + ((15 + .5) * ch - 2) + 'px;width:32px;height:4px;border-radius:2px;background:rgba(244,244,245,.35)"></div>';
+  });
+  const fa = seg(t, 6.75, 7.0) * (1 - seg(t, 8.45, 8.75));
+  s += finger(hx, 15 * ch / 2, fa);
+  s += '</div>';
+  // 아래 떠 있는 줄
+  s += '<div class="abs row" style="left:8px;right:8px;bottom:' + (16 + 8) + 'px;gap:8px">' +
+    '<div class="glass"><div class="db">' + ic('panel', 18, C.text) + '</div><div class="row" style="height:38px;padding:0 12px 0 8px;gap:6px">' + ic('back', 18, C.text) + '<span class="mono">webapp</span></div></div>' +
+    '<div class="glass"><div class="db" style="position:relative">' + ic('grid', 18, C.text) + '<div style="position:absolute;top:3px;right:3px;width:15px;height:15px;border-radius:50%;background:var(--text);color:#000;font:600 9px/15px var(--sans);text-align:center">1</div></div></div>' +
+    '<div class="glass" style="flex:1;min-width:0"><div class="db">' + ic('columns', 18, C.text) + '</div><div class="db">' + ic('cmd', 18, C.text) + '</div>' +
+    '<div class="compose">' + ic('pen', 16, C.muted) + 'claude에 작성</div><div class="dk">Esc</div><div class="dk">Tab</div><div class="dk">^C</div><div class="db">' + ic('kbd', 18, C.text) + '</div></div>' +
+    '<div class="glass" style="height:44px;padding:0 14px;gap:6px">' + ic('globe', 15, C.text) + '<span class="mono">3013</span></div>' +
+    '</div>';
+  return s + '<div class="nav"></div></div>';
+}
+
+// ── 기기 ──
+const BZ = 8, R = 26;
+// 경첩 쪽에는 테두리가 없어서 두 반의 화면이 한 장처럼 이어진다. sl·st: 화면이 시작하는 자리.
+function frame(w, h, radius, inner, sl, st, sw, sh) {
+  return '<div class="face" style="border-radius:' + radius + '"><div class="scr" style="left:' + sl + 'px;top:' + st + 'px;width:' + sw + 'px;height:' + sh + 'px;border-radius:' + radius.split(' ').map(v => Math.max(0, parseFloat(v) - BZ) + 'px').join(' ') + '">' + inner + '</div></div>';
+}
+// 화면 전체(uw × uh)를 그려 두고 한 쪽만 보이게 자른다.
+function slice(ui, uw, uh, x, y, w, h) {
+  return '<div class="abs" style="left:' + (-x) + 'px;top:' + (-y) + 'px;width:' + uw + 'px;height:' + uh + 'px">' + ui + '</div>';
+}
+
+function caption(t) {
+  if (t < 4.6) return ['Fold it: one pane, full width', 'swipe between panes · the one you see is zoomed in tmux'];
+  if (t < 10.1) return ['Unfold it: the real tmux split', 'every pane live · drag a divider to resize'];
+  return ['Fold it again: back to one pane', 'right where you were working'];
+}
+
+function render(t) {
+  t = ((t % LOOP) + LOOP) % LOOP;
+  const [c1, c2] = caption(t);
+  const cap = document.getElementById('cap');
+  cap.innerHTML = c1 + '<small>' + c2 + '</small>';
+  const near = [4.6, 10.1].reduce((o, x) => Math.min(o, Math.abs(t - x)), 9);
+  const fadeAll = Math.min(seg(t, 0, .45), 1 - seg(t, LOOP - .55, LOOP));
+  cap.style.opacity = fadeAll * clamp(near / .28);
+
+  const openP = seg(t, 4.4, 6.4), closeP = seg(t, 10.2, 12.0);
+  const open = ease(openP) * (1 - ease(closeP));   // 0 접힘 → 1 펼침 → 다시 접힘
+  let out = '';
+  const IW = 932, IH = 704, HW = 466, FW = HW + BZ, FH = IH + 2 * BZ;
+
+  {
+    // 펼침 기기. 경첩(가운데 세로선)이 원점. 왼쪽 반은 경첩을 축으로 돌고, 뒷면이 바깥 화면이다.
+    const k = .82;
+    const tx = lerp(-FW / 2 * .82, 0, open);
+    // 접고 펴는 동안만 기기를 살짝 비스듬히 돌려 접히는 모양이 보이게 한다.
+    const tilt = Math.sin(Math.PI * openP) + Math.sin(Math.PI * closeP);
+    const tf = 'translate(' + tx + 'px,0) rotateX(' + (10 * tilt) + 'deg) rotateY(' + (-26 * tilt) + 'deg) scale(' + k + ')';
+    const ang = lerp(179.6, 0, open);   // 안쪽 화면끼리 마주 보게 앞으로 접는다
+    const exp = expandedUI(t), cmp = compactUI(t);
+    // 두 반을 3D 깊이 정렬에 맡기면 경첩에서 맞닿을 때 바깥 화면이 잘려 보인다.
+    // 그래서 각 반을 #world 바로 아래에 두고 그리는 순서로 겹친다. 접히는 왼쪽 반이 늘 위.
+    const half = (left, w, origin, extra, inner, op) =>
+      '<div class="half" style="left:' + left + 'px;top:' + (-FH / 2) + 'px;width:' + w + 'px;height:' + FH + 'px;opacity:' + op +
+      ';transform-origin:' + origin + 'px 50%;transform:' + tf + extra + '">' + inner + '</div>';
+    if (open > .999) {
+      // 다 펼치면 한 장짜리 화면. 가운데 이음선이 없다.
+      out += half(-FW, 2 * FW, FW, '', frame(2 * FW, FH, R + 'px', slice(exp, IW, IH, 0, 0), BZ, BZ, IW, IH), fadeAll);
+    } else {
+      // 오른쪽 반
+      out += half(0, FW, 0, '', frame(FW, FH, '0 ' + R + 'px ' + R + 'px 0', slice(exp, IW, IH, HW, 0), 0, BZ, HW, IH), open > 0 ? fadeAll : 0);
+      // 왼쪽 반 (앞: 안쪽 화면 왼쪽, 뒤: 바깥 화면)
+      out += half(-FW, FW, FW, ' rotateY(' + ang + 'deg)',
+        frame(FW, FH, R + 'px 0 0 ' + R + 'px', slice(exp, IW, IH, 0, 0), BZ, BZ, HW, IH) +
+        '<div class="face" style="border-radius:' + R + 'px;transform:rotateY(180deg)"><div class="scr" style="left:' + (BZ / 2) + 'px;top:' + BZ + 'px;width:' + HW + 'px;height:' + IH + 'px;border-radius:' + (R - BZ) + 'px">' + cmp + '</div></div>', fadeAll);
+    }
+  }
+  document.getElementById('world').innerHTML = out;
+}
+
+window.render = render;
+const capture = new URLSearchParams(location.search).has('capture');
+function fit() {
+  const s = Math.min(innerWidth / 1280, innerHeight / 800);
+  document.getElementById('stage').style.transform = capture ? 'none' : 'scale(' + s + ')';
+}
+addEventListener('resize', fit); fit();
+const q = new URLSearchParams(location.search).get('t');
+if (q !== null) render(+q);
+else if (!capture) { const t0 = performance.now(); (function loop() { render((performance.now() - t0) / 1000); requestAnimationFrame(loop); })(); }
+else render(0);
+</script>
+</body>
+</html>

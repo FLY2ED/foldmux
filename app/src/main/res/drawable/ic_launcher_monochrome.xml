@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 테마 아이콘용 한 가지 색 버전. 모양은 ic_launcher_foreground와 같다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.375"
+        android:strokeLineJoin="miter"
+        android:pathData="M35.4375,35.4375 H72.5625 V72.5625 H35.4375 Z" />
+    <group>
+        <clip-path android:pathData="M33.75,33.75 H74.25 V74.25 H33.75 Z" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.375"
+            android:strokeLineCap="square" android:strokeLineJoin="miter"
+            android:pathData="M35.4375,37.6875 L57.375,49.5 L35.4375,61.3125" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.375"
+            android:strokeLineCap="square"
+            android:pathData="M60.1875,64.6875 H72.5625" />
+    </group>
+</vector>
